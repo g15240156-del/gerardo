@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SISTEMA ANATÓMICO INTERACTIVO - PANEL MÉDICO</title>
+    <style>
+        :root {
+            --bg-deep: #050811;
+            --bg-surface: #0b111e;
+            --bg-card: #131c31;
+            --border-color: #22345a;
+            --text-main: #f1f5f9;
+            --text-muted: #64748b;
+            
+            /* Colores de Sistemas (Brillos de Neón de alta intensidad) */
+            --color-oseo: #00f0ff;
+            --color-muscular: #ff007f;
+            --color-organos: #ffaa00;
+            --color-success: #10b981;
+            --color-error: #ef4444;
+
+            --font-stack: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: var(--font-stack);
+            user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-deep);
+            color: var(--text-main);
+            height: 100vh;
+            overflow: hidden;
+            display: grid;
+            grid-template-columns: 320px 1fr 380px;
+        }
+
+        /* --- COLUMNA IZQUIERDA --- */
+        #panel-izquierdo {
+            background-color: var(--bg-surface);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .marca {
+            padding-bottom: 15px;
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: 20px;
+        }
+        .marca h1 { font-size: 1.15rem; font-weight: 800; letter-spacing: 1px; color: #fff; }
+        .marca span { font-size: 0.75rem; color: var(--color-oseo); font-weight: bold; text-transform: uppercase; }
+
+        .seccion-control { margin-bottom: 25px; }
+        .seccion-control h2 { font-size: 0.8rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.05em; margin-bottom: 10px; }
+
+        .tabs-sistemas { display: flex; flex-direction: column; gap: 8px; }
+        .btn-tab {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 12px 15px;
+            border-radius: 6px;
+            cursor: pointer;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: all 0.2s ease;
+        }
+        .btn-tab:hover { background: #1a2744; border-color: var(--text-muted); }
+        .btn-tab.active[data-sys="oseo"] { border-color: var(--color-oseo); box-shadow: 0 0 10px rgba(0,240,255,0.2); }
+        .btn-tab.active[data-sys="muscular"] { border-color: var(--color-muscular); box-shadow: 0 0 10px rgba(255,0,127,0.2); }
+        .btn-tab.active[data-sys="organos"] { border-color: var(--color-organos); box-shadow: 0 0 10px rgba(255,170,0,0.2); }
+
+        .buscador-contenedor { position: relative; margin-bottom: 15px; }
+        .input-busqueda {
+            width: 100%;
+            background: var(--bg-deep);
+            border: 1px solid var(--border-color);
+            padding: 10px 12px;
+            border-radius: 6px;
+            color: #fff;
+            font-size: 0.875rem;
+        }
+        .input-busqueda:focus { outline: none; border-color: var(--color-oseo); }
+
+        .lista-elementos {
+            max-height: 180px;
+            overflow-y: auto;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            background: var(--bg-deep);
+        }
+        .item-lista {
+            padding: 10px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+        }
+        .item-lista:hover { background: var(--bg-card); }
+
+        .panel-quiz {
+            background: linear-gradient(135deg, #0e192c 0%, #060b14 100%);
+            border: 1px dashed var(--border-color);
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: auto;
+        }
+        .btn-quiz {
+            width: 100%;
+            background: var(--color-oseo);
+            color: var(--bg-deep);
+            border: none;
+            padding: 10px;
+            border-radius: 6px;
+            font-weight: 700;
+            cursor: pointer;
+            text-transform: uppercase;
+            font-size: 0.85rem;
+        }
+        .box-pregunta {
+            margin-top: 10px;
+            background: var(--bg-deep);
+            padding: 10px;
+            border-radius: 4px;
+            border-left: 3px solid var(--color-organos);
+            font-size: 0.85rem;
+            display: none;
+        }
+
+        /* --- COLUMNA CENTRAL --- */
+        #panel-central {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(circle at center, #0d172e 0%, #03050a 100%);
+            padding: 20px;
+        }
+
+        .consola-notificaciones {
+            position: absolute;
+            top: 20px;
+            background: rgba(11, 17, 30, 0.9);
+            border: 1px solid var(--border-color);
+            padding: 10px 20px;
+            border-radius: 30px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            backdrop-filter: blur(8px);
+            box-shadow: 0 4px 25px rgba(0,0,0,0.5);
+            z-index: 10;
+        }
+
+        .contenedor-svg { 
+            width: 100%; 
+            max-width: 460px; 
+            height: 92vh; 
+            background-image: 
+                linear-gradient(rgba(34, 52, 90, 0.2) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(34, 52, 90, 0.2) 1px, transparent 1px);
+            background-size: 25px 25px;
+            background-position: center;
+            border: 1px solid rgba(34, 52, 90, 0.4);
+            border-radius: 12px;
+            position: relative;
+            box-shadow: inset 0 0 40px rgba(0,0,0,0.8);
+        }
+
+        /* Estructuras Anatómicas Ocultas por Defecto (Evita encimamientos) */
+        .anatomia-obj {
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+            opacity: 0; 
+            pointer-events: none;
+        }
+        
+        /* Control Estricto de Capas Activas sobre la Imagen Real */
+        .mostrar-oseo .sys-oseo { opacity: 0.75; pointer-events: auto; }
+        .mostrar-muscular .sys-muscular { opacity: 0.75; pointer-events: auto; }
+        .mostrar-organos .sys-organos { opacity: 0.75; pointer-events: auto; }
+
+        /* Efectos de Iluminación de Selección */
+        .anatomia-obj:hover {
+            opacity: 0.95 !important;
+            filter: drop-shadow(0 0 15px currentColor) brightness(1.3);
+        }
+        .anatomia-obj.seleccionado-fijo {
+            opacity: 1 !important;
+            filter: drop-shadow(0 0 20px currentColor) brightness(1.5);
+            stroke: #ffffff !important;
+            stroke-width: 1.5px;
+        }
+
+        .sys-oseo { color: var(--color-oseo); fill: currentColor; }
+        .sys-muscular { color: var(--color-muscular); fill: currentColor; }
+        .sys-organos { color: var(--color-organos); fill: currentColor; }
+
+        .silueta-guia { fill: none; stroke: rgba(34, 52, 90, 0.4); stroke-width: 1; stroke-dasharray: 4 4; }
+
+        /* --- COLUMNA DERECHA --- */
+        #panel-derecho {
+            background-color: var(--bg-surface);
+            border-left: 1px solid var(--border-color);
+            padding: 25px;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .pantalla-vacia {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            height: 100%; text-align: center; color: var(--text-muted); font-size: 0.9rem; gap: 15px;
+        }
+        .pantalla-vacia svg { width: 45px; opacity: 0.3; color: var(--text-muted); }
+
+        .card-clinica { display: none; animation: slideIn 0.25s ease-out forwards; }
+        @keyframes slideIn { from { opacity: 0; transform: translateX(15px); } to { opacity: 1; transform: translateX(0); } }
+
+        .tag-sistema-ficha {
+            display: inline-block; padding: 4px 10px; border-radius: 4px; font-size: 0.7rem;
+            font-weight: 700; text-transform: uppercase; margin-bottom: 10px;
+        }
+        .tag-oseo-f { background: rgba(0,240,255,0.1); color: var(--color-oseo); }
+        .tag-muscular-f { background: rgba(255,0,127,0.1); color: var(--color-muscular); }
+        .tag-organos-f { background: rgba(255,170,0,0.1); color: var(--color-organos); }
+
+        .titulo-anatomico { font-size: 1.6rem; font-weight: 800; line-height: 1.1; margin-bottom: 5px; color: #fff; }
+        .sub-latino { font-size: 0.9rem; color: var(--text-muted); font-style: italic; margin-bottom: 20px; }
+
+        .modulo-medico {
+            background: var(--bg-card); border: 1px solid var(--border-color);
+            border-radius: 6px; padding: 15px; margin-bottom: 12px;
+        }
+        .modulo-medico h4 { font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 5px; }
+        .modulo-medico p { font-size: 0.9rem; line-height: 1.45; color: #cbd5e1; }
+        .alerta-clinica { border-left: 3px solid var(--color-organos); background: rgba(255,170,0,0.01); }
+
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 10px; }
+    </style>
+</head>
+<body class="mostrar-oseo">
+
+    <aside id="panel-izquierdo">
+        <div class="marca">
+            <h1>ANATOMY LAB PRO</h1>
+            <span>Renderizado Clínico Avanzado</span>
+        </div>
+
+        <div class="seccion-control">
+            <h2>1. Capas Dinámicas</h2>
+            <div class="tabs-sistemas">
+                <button class="btn-tab active" data-sys="oseo">Sistema Esquelético <span style="color:var(--color-oseo)">●</span></button>
+                <button class="btn-tab" data-sys="muscular">Sistema Muscular <span style="color:var(--color-muscular)">●</span></button>
+                <button class="btn-tab" data-sys="organos">Órganos Internos <span style="color:var(--color-organos)">●</span></button>
+            </div>
+        </div>
+
+        <div class="seccion-control" style="flex-grow: 1;">
+            <h2>2. Índice Médico</h2>
+            <div class="buscador-contenedor">
+                <input type="text" id="txtBuscador" class="input-busqueda" placeholder="Buscar estructura...">
+            </div>
+            <div class="lista-elementos" id="listaElementosContainer"></div>
+        </div>
+
+        <div class="panel-quiz">
+            <button class="btn-quiz" id="btnIniciarQuiz">Modo Examen</button>
+            <div class="box-pregunta" id="boxPregunta">
+                <p id="textoPregunta">Identificando objetivo...</p>
+                <p style="margin-top:8px; font-size:11px; color:var(--text-muted);" id="scoreQuiz">Aciertos: 0 | Intentos: 0</p>
+            </div>
+        </div>
+    </aside>
+
+    <main id="panel-central">
+        <div class="consola-notificaciones" id="consolaNotif">Filtro Activo: Modo Exploración Libre</div>
+
+        <div class="contenedor-svg">
+            <svg viewBox="0 0 400 750" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:100%;">
+                
+         
+                       x="0" y="0" width="400" height="750" 
+                       preserveAspectRatio="xMidYMid meet"
+                       opacity="0.5" 
+                       style="mix-blend-mode: normal; pointer-events: none; filter: contrast(1.1);"/>
+                
+                <path class="silueta-guia" d="M200,40 C230,40 245,75 245,100 C245,125 230,135 220,145 C255,165 275,205 285,270 C295,335 275,410 265,450 C260,470 255,560 250,680 C250,695 235,695 230,695 C215,695 210,660 205,560 C195,560 190,660 170,695 C150,695 145,560 135,450 C125,410 105,335 115,270 C125,205 145,165 180,145 C170,135 155,125 155,100 Z"/>
+                
+                <g id="g-oseo">
+                    <path id="frontal" class="anatomia-obj sys-oseo" d="M172,82 C170,60 230,60 228,82 C225,95 175,95 172,82 Z" />
+                    <path id="mandibula" class="anatomia-obj sys-oseo" d="M178,118 C182,114 218,114 222,118 C222,126 210,132 200,132 C190,132 178,126 178,118 Z" />
+                    <path id="clavicula" class="anatomia-obj sys-oseo" d="M140,158 C165,162 190,165 200,165 C210,165 235,162 260,158 C258,162 215,170 200,170 C185,170 142,162 140,158 Z" />
+                    <path id="esternon" class="anatomia-obj sys-oseo" d="M194,178 C194,175 206,175 206,178 L204,235 C204,240 196,240 196,235 Z" />
+                    <path id="costillas" class="anatomia-obj sys-oseo" d="M165,188 C175,182 225,182 235,188 M160,205 C175,198 225,198 240,205 M155,222 C175,214 225,214 245,222 M158,240 C175,232 225,232 242,240" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+                    <path id="pelvis" class="anatomia-obj sys-oseo" d="M158,360 C150,370 162,415 178,415 C190,415 195,395 200,395 C205,395 210,415 222,415 C238,415 250,370 242,360 C220,350 180,350 158,360 Z" />
+                    <path id="femur_izq" class="anatomia-obj sys-oseo" d="M158,435 C165,435 170,445 168,475 C166,505 168,535 160,535 C154,535 152,505 154,475 C156,445 152,435 158,435 Z" />
+                    <path id="femur_der" class="anatomia-obj sys-oseo" d="M242,435 C235,435 230,445 232,475 C234,505 232,535 240,535 C246,535 248,505 246,475 C244,445 248,435 242,435 Z" />
+                    <path id="tibia_izq" class="anatomia-obj sys-oseo" d="M154,565 C160,565 160,575 158,610 C156,645 156,660 152,660 C148,660 148,645 150,610 C152,575 148,565 154,565 Z" />
+                    <path id="tibia_der" class="anatomia-obj sys-oseo" d="M246,565 C240,565 240,575 242,610 C244,645 244,660 248,660 C252,660 252,645 250,610 C248,575 252,565 246,565 Z" />
+                </g>
+
+                <g id="g-muscular">
+                    <path id="masetero" class="anatomia-obj sys-muscular" d="M172,100 C168,112 178,122 182,122 C184,110 180,100 172,100 Z M228,100 C232,112 222,122 218,122 C216,110 220,100 228,100 Z" />
+                    <path id="deltoides_izq" class="anatomia-obj sys-muscular" d="M142,165 C132,175 134,205 146,205 C150,190 148,175 142,165 Z" />
+                    <path id="deltoides_der" class="anatomia-obj sys-muscular" d="M258,165 C268,175 266,205 254,205 C250,190 252,175 258,165 Z" />
+                    <path id="pectorales" class="anatomia-obj sys-muscular" d="M150,178 C175,172 195,192 200,198 C205,192 225,172 250,178 C246,215 215,232 200,232 C185,232 154,215 150,178 Z" />
+                    <path id="abdominales" class="anatomia-obj sys-muscular" d="M175,250 L225,250 C225,280 220,340 215,340 L185,340 C180,340 175,280 175,250 Z" stroke="var(--bg-deep)" stroke-width="2"/>
+                    <path id="cuadriceps_izq" class="anatomia-obj sys-muscular" d="M146,430 C155,430 180,432 176,535 C155,535 142,500 146,430 Z" />
+                    <path id="cuadriceps_der" class="anatomia-obj sys-muscular" d="M254,430 C245,430 220,432 224,535 C245,535 258,500 254,430 Z" />
+                </g>
+
+                <g id="g-organos">
+                    <path id="cerebro" class="anatomia-obj sys-organos" d="M176,82 C170,62 230,62 224,82 C234,92 166,92 176,82 Z" />
+                    <path id="pulmon_izq" class="anatomia-obj sys-organos" d="M155,185 C155,160 185,165 190,190 C192,210 175,242 158,235 C152,215 155,195 155,185 Z" />
+                    <path id="pulmon_der" class="anatomia-obj sys-organos" d="M245,185 C245,160 215,165 210,190 C208,210 225,242 242,235 C248,215 245,195 245,185 Z" />
+                    <path id="corazon" class="anatomia-obj sys-organos" d="M192,192 C192,182 208,182 208,192 C208,205 198,215 196,220 C190,210 188,200 192,192 Z" />
+                    <path id="higado" class="anatomia-obj sys-organos" d="M165,245 C190,242 225,240 230,248 C232,258 190,268 170,265 C162,260 160,250 165,245 Z" />
+                    <path id="estomago" class="anatomia-obj sys-organos" d="M205,255 C228,252 238,278 220,288 C198,295 192,275 205,255 Z" />
+                </g>
+            </svg>
+        </div>
+    </main>
+
+    <section id="panel-derecho">
+        <div id="pantallaVacia" class="pantalla-vacia">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+            </svg>
+            <p>Diagnóstico Listo.<br>Selecciona un elemento para cargar la base de datos científica.</p>
+        </div>
+
+        <div id="cardClinica" class="card-clinica">
+            <span id="lblSistemaFicha" class="tag-sistema-ficha">SISTEMA</span>
+            <h2 id="lblNombreFicha" class="titulo-anatomico">Estructura</h2>
+            <p id="lblLatinaFicha" class="sub-latino">Terminologia Anatomica</p>
+
+            <div class="modulo-medico">
+                <h4>Descripción Fisiológica</h4>
+                <p id="lblDescFicha">Cargando...</p>
+            </div>
+
+            <div class="modulo-medico">
+                <h4>Principales Funciones Orgánicas</h4>
+                <p id="lblFuncFicha">Cargando...</p>
+            </div>
+
+            <div class="modulo-medico alerta-clinica">
+                <h4>Relevancia Clínica y Patologías</h4>
+                <p id="lblClinicaFicha">Cargando...</p>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        const dbAnatomia = {
+            "frontal": { nombre: "Hueso Frontal", latin: "Os frontale", sistema: "oseo", desc: "Hueso único, simétrico y mediano del cráneo. Ocupa la parte más anterior de la cavidad craneal por encima del macizo facial.", funciones: "Protección del lóbulo frontal del cerebro, formación de la órbita ocular y soporte estructural de la frente.", clinica: "Fracturas de la base del cráneo, sinusitis frontal crónica por bloqueo de los senos paranasales frontales." },
+            "mandibula": { nombre: "Mandíbula", latin: "Mandibula", sistema: "oseo", desc: "Hueso simétrico, plano y móvil, situado en la parte inferior de la cara. Se articula con los huesos temporales (ATM).", funciones: "Soporte de las piezas dentarias inferiores, participación esencial en las funciones de masticación, habla y deglución.", clinica: "Luxación témporo-mandibular, fracturas por trauma facial directo, bruxismo." },
+            "clavicula": { nombre: "Clavícula", latin: "Clavicula", sistema: "oseo", desc: "Hueso largo con forma de 'S' cursiva, situado horizontalmente en la región anterosuperior del tórax.", funciones: "Actúa como puntal transmitiendo las fuerzas del miembro superior hacia el esqueleto axial, protege vasos subclavios.", clinica: "Es uno de los huesos más frecuentemente fracturados en caídas deportivas y accidentes mecánicos." },
+            "esternon": { nombre: "Esternón", latin: "Sternum", sistema: "oseo", desc: "Hueso plano, alargado e impar situado en la línea media anterior del tórax. Dividido en manubrio, cuerpo y apófisis xifoides.", funciones: "Cierre de la caja torácica frontal, punto de articulación seguro para las costillas verdaderas.", clinica: "Esternotomía media (utilizada en cirugías a corazón abierto), fracturas por impacto contra volantes de vehículos." },
+            "costillas": { nombre: "Caja Torácica (Costillas)", latin: "Costae", sistema: "oseo", desc: "Conjunto de 12 pares de huesos planos y arqueados que se extienden desde la columna hasta el pecho.", funciones: "Protección elástica del corazón y pulmones, permite la expansión mecánica controlada durante la inspiración.", clinica: "Volet costal (fracturas múltiples que comprometen la respiración), neumotórax por perforación costal." },
+            "pelvis": { nombre: "Pelvis (Hueso Coxal)", latin: "Os coxae", sistema: "oseo", desc: "Estructura ósea en forma de vasija que une el tronco con los miembros inferiores. Compuesto por Ilion, Isquion y Pubis.", funciones: "Soporte del peso del cuerpo superior, protección de los órganos reproductores y del tracto urinario inferior.", clinica: "Fracturas de alta energía (emergencia médica por sangrado interno masivo), displasia de cadera." },
+            "femur_izq": { nombre: "Fémur Izquierdo", latin: "Femur sinistrum", sistema: "oseo", desc: "El hueso más largo, denso y fuerte del cuerpo humano, ubicado en el compartimento del muslo izquierdo.", funciones: "Soporte de carga axial, palanca principal para la marcha, carrera y bipedestación estable.", clinica: "Fracturas del cuello del fémur (muy común y discapacitante en pacientes de la tercera edad con osteoporosis)." },
+            "femur_der": { nombre: "Fémur Derecho", latin: "Femur dextrum", sistema: "oseo", desc: "Estructura ósea larga homóloga derecha que soporta la carga del tren inferior derecho.", funciones: "Transmisión de cargas desde el coxal hasta la articulación fémoro-tibial de la rodilla.", clinica: "Necrosis avascular de la cabeza femoral, fracturas diafisarias por traumatismo de alto impacto." },
+            "tibia_izq": { nombre: "Tibia Izquierda", latin: "Tibia sinistra", sistema: "oseo", desc: "Hueso largo y voluminoso colocado en la porción anteromedial de la pierna izquierda.", funciones: "Soporte principal del peso transmitido desde el muslo hacia el pie izquierdo a través del tobillo.", clinica: "Fracturas expuestas por su localización subcutánea superficial anterior (fácilmente palpable)." },
+            "tibia_der": { nombre: "Tibia Derecho", latin: "Tibia dextra", sistema: "oseo", desc: "Hueso largo homólogo derecho que conforma la estructura estructural de la pierna derecha.", funciones: "Inserción para ligamentos patelares y músculos estabilizadores de la marcha inferior.", clinica: "Síndrome de estrés de la tibia (periostitis común en corredores y atletas)." },
+            "masetero": { nombre: "Músculo Masetero", latin: "Musculus masseter", sistema: "muscular", desc: "Músculo masticador corto, potente y rectangular ubicado en la región lateral de la cara.", funciones: "Elevación potente de la mandíbula inferior, permitiendo el cierre bucal con alta presión.", clinica: "Hipertrofia maseterina asociada a estrés emocional y trismo mandibular." },
+            "deltoides_izq": { nombre: "Deltoides Izquierdo", latin: "Musculus deltoideus", sistema: "muscular", desc: "Músculo de forma semicónica que envuelve la articulación glenohumeral izquierda.", funciones: "Abducción del brazo izquierdo (elevarlo lateralmente), flexión y extensión humeral.", clinica: "Tendinitis del supraespinoso (afecta su mecánica profunda), zona común de inyecciones intramusculares." },
+            "deltoides_der": { nombre: "Deltoides Derecho", latin: "Musculus deltoideus", sistema: "muscular", desc: "Músculo esquelético de forma triangular homólogo del hombro derecho.", funciones: "Estabilización activa de la cabeza del húmero dentro de la cavidad glenoidea derecha.", clinica: "Atrofia por lesión del nervio axilar tras luxaciones de hombro." },
+            "pectorales": { nombre: "Pectoral Mayor", latin: "Musculus pectoralis major", sistema: "muscular", desc: "Músculo grueso, ancho y con forma de abanico localizado en la pared torácica anterior.", funciones: "Rotación interna y aducción del brazo (movimiento de empuje hacia el eje medio).", clinica: "Desgarros musculares durante entrenamientos de alta resistencia en banco inclinado." },
+            "abdominales": { nombre: "Recto Anterior del Abdomen", latin: "Musculus rectus abdominis", sistema: "muscular", desc: "Músculo largo y plano que se extiende a lo largo de toda la línea media anterior del abdomen.", funciones: "Flexión potente de la columna vertebral, compresión de las vísceras abdominales (prensa abdominal).", clinica: "Diástasis de rectos post-embarazo, hernias de la línea alba o umbilicales." },
+            "cuadriceps_izq": { nombre: "Cuádriceps Izquierdo", latin: "Musculus quadriceps femoris", sistema: "muscular", desc: "Músculo masivo del muslo anterior compuesto por cuatro cabezas musculares integradas.", funciones: "Extensión potente de la articulación de la rodilla izquierda, esencial para ponerse de pie.", clinica: "Tendinitis cuadricipital, desgarro de fibras del recto femoral." },
+            "cuadriceps_der": { nombre: "Cuádriceps Derecho", latin: "Musculus quadriceps femoris", sistema: "muscular", desc: "El componente muscular extensor de mayor volumen del muslo derecho.", funciones: "Estabiliza la rótula y bloquea la rodilla al mantener la postura erguida extendida.", clinica: "Condromalacia rotuliana por tracción asimétrica del vasto lateral." },
+            "cerebro": { nombre: "Encéfalo (Cerebro)", latin: "Cerebrum", sistema: "organos", desc: "Masa de tejido nervioso central contenida dentro del neurocráneo. Altamente metabólico.", funciones: "Procesamiento sensorial, generación de órdenes motoras, almacenamiento de memoria, cognición intelectual.", clinica: "Accidentes cerebrovasculares (ACV), tumores gliales, enfermedades neurodegenerativas como el Alzheimer." },
+            "pulmon_izq": { nombre: "Pulmón Izquierdo", latin: "Pulmo sinister", sistema: "organos", desc: "Órgano respiratorio esponjoso dividido en 2 lóbulos para dar cabida a la escotadura cardíaca del mediastino.", funciones: "Intercambio gaseoso (hematosis) de oxígeno por dióxido de carbono en la barrera alvéolo-capilar.", clinica: "Neumonías lobares, atelectasias, carcinoma bronquogénico, enfisema por tabaquismo." },
+            "pulmon_der": { nombre: "Pulmón Derecho", latin: "Pulmo dexter", sistema: "organos", desc: "Órgano respiratorio derecho, más grande que el izquierdo, dividido en 3 lóbulos principales.", funciones: "Oxigenación de la sangre desoxigenada proveniente del ventrículo derecho del corazón.", clinica: "Derrame pleural, tromboembolismo pulmonar (TEP), tuberculosis pulmonar activa." },
+            "corazon": { nombre: "Corazón", latin: "Cor", sistema: "organos", desc: "Bomba muscular hueca de cuatro cavidades localizada en el mediastino medio.", funciones: "Impulsar sangre oxigenada a la circulación sistémica y sangre desoxigenada a la circulación pulmonar.", clinica: "Infarto agudo de miocardio (IAM), insuficiencia cardíaca congestiva, arritmias ventriculares letales." },
+            "higado": { nombre: "Hígado", latin: "Hepar", sistema: "organos", desc: "La glándula más voluminosa del cuerpo, de color marrón rojizo, situada en el hipocondrio derecho.", funciones: "Desintoxicación sanguínea, síntesis de proteínas plasmáticas (albúmina), producción de bilis y almacenamiento de glucógeno.", clinica: "Cirrosis hepática, hepatitis viral (A, B, C), esteatosis hepática (hígado graso)." },
+            "estomago": { nombre: "Estómago", latin: "Gaster", sistema: "organos", desc: "Segmento dilatado en forma de J del tubo digestivo localizado entre el esófago y el duodeno.", funciones: "Digestión mecánica del bolo y descomposición química proteica mediante secreción de ácido clorhídrico.", clinica: "Gastritis erosiva, úlceras pépticas por Helicobacter pylori, adenocarcinoma gástrico." }
+        };
+
+        let modoQuiz = false;
+        let preguntaActual = "";
+        let score = 0;
+        let intentos = 0;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const body = document.body;
+            const botonesTab = document.querySelectorAll('.btn-tab');
+            const piezasAnatomicas = document.querySelectorAll('.anatomia-obj');
+            
+            const pantallaVacia = document.getElementById('pantallaVacia');
+            const cardClinica = document.getElementById('cardClinica');
+            const txtBuscador = document.getElementById('txtBuscador');
+            const listaContainer = document.getElementById('listaElementosContainer');
+            const consola = document.getElementById('consolaNotif');
+            
+            const btnIniciarQuiz = document.getElementById('btnIniciarQuiz');
+            const boxPregunta = document.getElementById('boxPregunta');
+            const textoPregunta = document.getElementById('textoPregunta');
+            const scoreQuiz = document.getElementById('scoreQuiz');
+
+            function renderLista(filtro = "") {
+                listaContainer.innerHTML = "";
+                Object.keys(dbAnatomia).forEach(id => {
+                    const datos = dbAnatomia[id];
+                    if (datos.nombre.toLowerCase().includes(filtro.toLowerCase())) {
+                        const item = document.createElement('div');
+                        item.className = "item-lista";
+                        item.innerHTML = `
+                            <span>${datos.nombre}</span>
+                            <span style="color:var(--color-${datos.sistema}); font-size:11px; font-weight:bold; text-transform:uppercase;">${datos.sistema}</span>
+                        `;
+                        item.addEventListener('click', () => {
+                            activarSistema(datos.sistema);
+                            seleccionarEstructura(id);
+                        });
+                        listaContainer.appendChild(item);
+                    }
+                });
+            }
+            renderLista();
+
+            txtBuscador.addEventListener('input', (e) => {
+                renderLista(e.target.value);
+            });
+
+            botonesTab.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (modoQuiz) {
+                        consola.textContent = "⚠️ Termina el Quiz antes de cambiar manualmente de capa.";
+                        return;
+                    }
+                    activarSistema(btn.getAttribute('data-sys'));
+                });
+            });
+
+            function activarSistema(sys) {
+                botonesTab.forEach(b => b.classList.remove('active'));
+                document.querySelector(`.btn-tab[data-sys="${sys}"]`).classList.add('active');
+                body.className = `mostrar-${sys}`;
+                consola.textContent = `Filtro Activo: Capa ${sys.toUpperCase()}`;
+            }
+
+            piezasAnatomicas.forEach(pieza => {
+                pieza.addEventListener('click', () => {
+                    if (modoQuiz) {
+                        verificarRespuestaQuiz(pieza.id);
+                    } else {
+                        seleccionarEstructura(pieza.id);
+                    }
+                });
+            });
+
+            function seleccionarEstructura(id) {
+                piezasAnatomicas.forEach(p => p.classList.remove('seleccionado-fijo'));
+                const pieza = document.getElementById(id);
+                if (pieza) pieza.classList.add('seleccionado-fijo');
+
+                const info = dbAnatomia[id];
+                if (info) {
+                    pantallaVacia.style.display = "none";
+                    cardClinica.style.display = "block";
+                    
+                    const lblSistemaFicha = document.getElementById('lblSistemaFicha');
+                    lblSistemaFicha.className = `tag-sistema-ficha tag-${info.sistema}-f`;
+                    lblSistemaFicha.textContent = `Sistema ${info.sistema}`;
+                    
+                    document.getElementById('lblNombreFicha').textContent = info.nombre;
+                    document.getElementById('lblLatinaFicha').textContent = info.latin;
+                    document.getElementById('lblDescFicha').textContent = info.desc;
+                    document.getElementById('lblFuncFicha').textContent = info.funciones;
+                    document.getElementById('lblClinicaFicha').textContent = info.clinica;
+
+                    consola.textContent = `Estructura cargada: ${info.nombre}`;
+                }
+            }
+
+            btnIniciarQuiz.addEventListener('click', () => {
+                if (!modoQuiz) {
+                    modoQuiz = true;
+                    score = 0;
+                    intentos = 0;
+                    btnIniciarQuiz.textContent = "Salir del Examen";
+                    btnIniciarQuiz.style.background = "var(--color-error)";
+                    btnIniciarQuiz.style.color = "#fff";
+                    boxPregunta.style.display = "block";
+                    generarNuevaPreguntaQuiz();
+                } else {
+                    salirModoQuiz();
+                }
+            });
+
+            function salirModoQuiz() {
+                modoQuiz = false;
+                btnIniciarQuiz.textContent = "Modo Examen";
+                btnIniciarQuiz.style.background = "var(--color-oseo)";
+                btnIniciarQuiz.style.color = "var(--bg-deep)";
+                boxPregunta.style.display = "none";
+                consola.textContent = "Modo Exploración Reactivado.";
+                piezasAnatomicas.forEach(p => p.classList.remove('seleccionado-fijo'));
+            }
+
+            function generarNuevaPreguntaQuiz() {
+                const keys = Object.keys(dbAnatomia);
+                preguntaActual = keys[Math.floor(Math.random() * keys.length)];
+                const objetivo = dbAnatomia[preguntaActual];
+                activarSistema(objetivo.sistema);
+                textoPregunta.innerHTML = `Localiza en el mapa:<br><strong style='color:#fff; font-size:1.1rem;'>${objetivo.nombre}</strong>`;
+                consola.textContent = `Examen activo: Buscando ${objetivo.nombre}`;
+            }
+
+            function verificarRespuestaQuiz(idSeleccionado) {
+                intentos++;
+                if (idSeleccionado === preguntaActual) {
+                    score++;
+                    consola.innerHTML = "✅ <span style='color:var(--color-success)'>¡Correcto! Estructura localizada con precisión.</span>";
+                    seleccionarEstructura(idSeleccionado);
+                    setTimeout(() => { if (modoQuiz) generarNuevaPreguntaQuiz(); }, 1800);
+                } else {
+                    consola.innerHTML = "❌ <span style='color:var(--color-error)'>Estructura incorrecta. Sigue buscando.</span>";
+                }
+                scoreQuiz.textContent = `Aciertos: ${score} | Intentos: ${intentos}`;
+            }
+        });
+    </script>
+</body>
+</html>
